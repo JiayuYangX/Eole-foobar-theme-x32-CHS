@@ -204,20 +204,19 @@ class Images {
 			}
 		});
 
-		// [RAF] 不再自动加载"抓取的用户备用图"文件（front_cover_stub_user.png 等）；设置里的面板自定义占位图（上方循环）保留
-		// for (let i = 0; i < 5; i++) {
-		// 	if (!this.stub[i].user) {
-		// 		const pth = i != 4 ? 'cov' : 'art';
-		// 		this.ext.some(v => {
-		// 			this.stub[i].path = this.stub[pth].folder + v;
-		// 			if ($.file(this.stub[i].path)) {
-		// 				this.stub[i].user = gdi.Image(this.stub[i].path);
-		// 				return true;
-		// 			}
-		// 		});
-		// 	}
-		// }
-
+		// [RAF] 只读取用户手动放置的 UserStub；不再自动抓取/保存 UserStub
+		for (let i = 0; i < 5; i++) {
+			if (!this.stub[i].user) {
+				const pth = i != 4 ? 'cov' : 'art';
+				this.ext.some(v => {
+					this.stub[i].path = this.stub[pth].folder + v;
+					if ($.file(this.stub[i].path)) {
+						this.stub[i].user = gdi.Image(this.stub[i].path);
+						return true;
+					}
+				});
+			}
+		}
 		this.setCov = $.debounce(() => {
 			filmStrip.logScrollPos();
 			if (this.cov.ix < 0) this.cov.ix = this.cov.images.length - 1;
