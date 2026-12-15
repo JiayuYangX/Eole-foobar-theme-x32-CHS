@@ -342,17 +342,17 @@ class Server {
 		}
 	}
 
-	getCover(force, alb) { // stndAlb
+	async getCover(force, alb) { // stndAlb
 		const handle = $.handle(alb.focus, true);
 		if (!handle) return;
-		// [RAF] 不再区分远程/本地、不做同步检查：先复用显示侧留下的查询结果标识；未知则挂起等显示流程的异步结果
-		const key = img.covKey(handle) + ppt.covType;
-		const st = img.cov.coverState;
-		if (st && st.key === key) {
-			if (!st.found) this.runCoverDownload(handle, force, alb);
-			return;
-		}
-		this.pendCover = { handle: handle, force: force, alb: alb };
+		// [RAF] 只检查正面封面，与当前显示类型无关；用 Promise 版本避免同步阻塞
+		try {
+			const g_img = await utils.GetAlbumArtAsyncV2(0, handle, 0, false, false, false);
+			if (g_img && g_img.image) return;
+		} catch(e) {}
+		const current = $.handle(panel.id.focus, true);
+		if (!current || !current.Compare(handle)) return; // 等待结果期间已切走，别用当前专辑字段下载旧专辑
+		this.runCoverDownload(handle, force, alb);
 	}
 
 	// [RAF] getCover 的下载部分（本地检查通过 / 远程异步确认无图后调用）
@@ -383,14 +383,6 @@ class Server {
 		}
 	}
 
-	// [RAF] 远程 getCover 的异步决策：显示流程（art_id 0）有结果后，无图才走下载
-	resolvePendingCover(handle, art_id, image) {
-		if (!this.pendCover || art_id !== 0) return;
-		const pend = this.pendCover;
-		if (!handle || !pend.handle.Compare(handle)) return;
-		this.pendCover = null;
-		if (!image) this.runCoverDownload(pend.handle, pend.force, pend.alb);
-	}
 
 	getObjKeyValue(obj, searchKey, results = []) {
 		const r = results;

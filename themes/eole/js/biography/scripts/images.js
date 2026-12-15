@@ -1427,7 +1427,6 @@ class Images {
 	}
 
 	on_get_album_art_done(handle, art_id, image, image_path) {
-		if ($.server) server.resolvePendingCover(handle, art_id, image); // [RAF] 远程封面结果 → 解析下载决策
 		const embedded = handle.Path == image_path;
 		if (this.bgArtDone(handle, art_id, image, image_path, embedded)) return; // [RAF] 封面结果：入槽 + 艺人视图截断显示路由
 		const forceStnd = this.forceStnd();
