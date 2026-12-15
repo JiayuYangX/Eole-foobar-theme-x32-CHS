@@ -5,6 +5,7 @@ class Images {
 		this.artist = '';
 		this.blur = null;
 		this.bgSrcKey = ''; // [RAF] this.blur 的来源键（槽命中时 = 当前专辑键）
+		this.pendingArt = {}; // [RAF] 在途 GetAlbumArtAsync 请求
 		this.counter = 0;
 		this.cur = null;
 		this.cur_artist = '';
@@ -62,7 +63,6 @@ class Images {
 			newBlur: false,
 			blur: null,
 			bgSrc: null, // [RAF] 当前条目的预载封面 {key, image, path, embedded}
-			coverState: null, // [RAF] 最近一次封面查询结果 {key, found}（去重查询 + 供 server.js 复用）
 			artSrc: null, // [RAF] 艺人图（类型4）槽 {key, alb, image, path, embedded}；key 含曲目路径（每次换曲重查），alb 用于同专辑占位
 			selection: $.jsonParse(ppt.loadCovSelFb, [0, 1, 2, 3, 4])
 		}
@@ -493,7 +493,6 @@ class Images {
 		// [RAF] 封面结果处理：入槽（带键，属于当前条目的才存）+ 艺人视图截断显示路由；返回 true 表示已处理完
 		const isCov = art_id === ppt.covType;
 		const bgKey = isCov ? this.covKey(handle) + art_id : '';
-		if (isCov && bgKey === this.slotKey()) this.cov.coverState = { key: bgKey, found: !!(image && image_path) }; // [RAF] 记录查询结果（供 server.js 复用）
 		if (isCov && image && image_path && bgKey === this.slotKey()) this.cov.bgSrc = { key: bgKey, image: image, path: image_path, embedded: embedded }; // 存槽
 		if (art_id === 4) { // [RAF] 艺人图：入槽（属于当前条目的才存）；专辑视图下的预查结果不进显示路由（防污染）
 			const artKey = this.artKey(handle);
@@ -641,6 +640,12 @@ class Images {
 
 	clearCovCache() {
 		cov.cache = {};
+	}
+	clearRequestState() {
+		this.cov.bgSrc = null;
+		this.bgSrcKey = '';
+		this.cov.artSrc = null;
+		this.pendingArt = {};
 	}
 
 	clearCache() {
@@ -965,9 +970,8 @@ class Images {
 				}
 				if (!ppt.artistView && handle && ppt.covType !== 4) { // [RAF] 文件夹循环同样预取艺人图
 					const artKey = this.artKey(handle);
-					if (!(this.cov.artSrc && this.cov.artSrc.key === artKey)) {
-						this.getImg(handle, 4, false); // 先查询
-						this.cov.artSrc = { key: artKey, alb: this.covKey(handle) }; // 后占位（无图结果也保留；同一曲目不重复查）
+					if (!(this.cov.artSrc && this.cov.artSrc.key === artKey && this.cov.artSrc.image)) {
+						this.getImg(handle, 4, false);
 					}
 				}
 			}
@@ -1029,9 +1033,8 @@ class Images {
 				if (ppt.covType !== 4 && // [RAF] 顺带预查艺人图；照片显示中跳过
 					!(ppt.artistView && this.art.images.length && ppt.cycPhoto)) {
 					const artKey = this.artKey(handle);
-					if (!(this.cov.artSrc && this.cov.artSrc.key === artKey)) {
-						this.getImg(handle, 4, false); // 先查询
-						this.cov.artSrc = { key: artKey, alb: this.covKey(handle) }; // 后占位（无图结果也保留；同一曲目不重复查）
+					if (!(this.cov.artSrc && this.cov.artSrc.key === artKey && this.cov.artSrc.image)) {
+						this.getImg(handle, 4, false);
 					}
 				}
 				// [RAF] 异步结果返回前：立即应用统一回退（结果到达后正常覆盖；空结果保持）
@@ -1054,6 +1057,7 @@ class Images {
 
 	getImages(force) {
 		if (ppt.text_only && !ui.style.isBlur && !ppt.showFilmStrip) return;
+		if (force) this.clearRequestState();
 		if (ppt.artistView && ppt.cycPhoto) {
 			if (!panel.art.ix) this.artistReset(force);
 			this.getArtImg();
@@ -1064,13 +1068,17 @@ class Images {
 	getImg(handle, id, needStub) {
 		this.cur_handle = handle;
 		const qKey = handle ? this.covKey(handle) + id : '';
-		if (qKey && id === ppt.covType && !ppt.loadCovAllFb && (this.cov.bgSrc && this.cov.bgSrc.key === qKey || this.cov.coverState && this.cov.coverState.key === qKey)) {
-			// [RAF] 同一键已回调过（含无图）：不再重复查询；有图则回放
-			if (this.cov.bgSrc && this.cov.bgSrc.key === qKey && !ppt.artistView && !this.blackListed(this.cov.bgSrc.path)) {
+		if (qKey && id === ppt.covType && !ppt.loadCovAllFb && this.cov.bgSrc && this.cov.bgSrc.key === qKey) {
+			if (!ppt.artistView && !this.blackListed(this.cov.bgSrc.path)) {
 				const key = this.cov.bgSrc.path + (this.cov.bgSrc.embedded ? id : '');
 				if (!this.cache().cacheHit(key)) this.deferImg(this.cache(), this.cov.bgSrc.image, key, this.cov.bgSrc.embedded, false, qKey, id);
 			}
 			return;
+		}
+		const pendingKey = handle ? (id === 4 ? this.artKey(handle) : this.covKey(handle)) + id : '';
+		if (pendingKey) {
+			if (this.pendingArt[pendingKey]) return;
+			this.pendingArt[pendingKey] = true;
 		}
 		utils.GetAlbumArtAsync(0, handle, id, needStub);
 	}
@@ -1168,6 +1176,7 @@ class Images {
 
 	grab(force) {
 		if (panel.block()) return this.get = true;
+		if (force) this.clearRequestState();
 		this.getArtImg(true);
 		if (force) this.getFbImg();
 	}
@@ -1427,6 +1436,7 @@ class Images {
 	}
 
 	on_get_album_art_done(handle, art_id, image, image_path) {
+		if (handle) delete this.pendingArt[(art_id === 4 ? this.artKey(handle) : this.covKey(handle)) + art_id];
 		const embedded = handle.Path == image_path;
 		if (this.bgArtDone(handle, art_id, image, image_path, embedded)) return; // [RAF] 封面结果：入槽 + 艺人视图截断显示路由
 		const forceStnd = this.forceStnd();
@@ -1493,6 +1503,7 @@ class Images {
 
 	on_playback_new_track(force) {
 		this.resetCounters();
+		if (force) this.clearRequestState();
 		if (!panel.updateNeeded() && !force) return;
 		if (panel.block()) {
 			this.get = true;
