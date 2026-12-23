@@ -1,5 +1,9 @@
 # Eole-foobar-theme-CHS
 
+> **项目已停更**
+>
+> 本仓库的 32 位汉化版不再继续维护，也不会再同步上游更新或修复。建议迁移至持续维护的 **64 位汉化版**：[Eole-foobar-theme-CHS（64 位）](https://github.com/JiayuYangX/Eole-foobar-theme-CHS)。新版本提供更完整的汉化、HiDPI 支持、更新后的组件及持续的功能与取色改进。
+
 本仓库为 foobar2000 [Eole](https://github.com/Ottodix/Eole-foobar-theme) 主题的汉化版（仅支持 32 位版本），提取自 [shooterspps/foobar2000](https://github.com/shooterspps/foobar2000) 安装包文件，优化部分汉化文本及界面细节，并依照 Eole 后来更新的内容同步部分更新。另外增加了跟随 Columns UI 深浅色自动切换的功能、以及获取远程曲目内嵌封面的功能。
 
 建议搭配 [Asion](https://www.cnblogs.com/asionwu) 的 foobar2000 汉化版使用，部分脚本功能依赖汉化后的菜单项才能工作。
